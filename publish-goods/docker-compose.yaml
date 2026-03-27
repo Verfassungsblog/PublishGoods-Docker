@@ -1,0 +1,43 @@
+services:
+  cert-generator:
+    build: cert-builder/
+    volumes:
+      - ./certs:/certs
+      - ./config:/config  # ← generiert die Config hier
+    environment:
+      - RENDERING_COUNT=${RENDERING_COUNT:-1}
+    restart: "no"
+
+  publish-goods-main:
+    build: main/
+    container_name: publish-goods-main
+    volumes:
+      - ./certs:/certs
+      - pg-data:/app/data
+      - ./config:/app/config  # ← liest die Config von hier
+    networks:
+      - publish-goods
+    restart: 'unless-stopped'
+    depends_on:
+      cert-generator:
+        condition: service_completed_successfully
+        
+  publish-goods-rendering:
+    build: rendering/
+    volumes:
+      - ./certs:/certs
+      - ./config:/config
+    networks:
+      - publish-goods
+    restart: 'unless-stopped'
+    depends_on:
+      cert-generator:
+        condition: service_completed_successfully
+    privileged: true # Needed since we use bubblewrap for the rendering server 
+    deploy:
+      replicas: ${RENDERING_COUNT:-1}
+networks:
+  publish-goods:
+
+volumes:
+  pg-data:
